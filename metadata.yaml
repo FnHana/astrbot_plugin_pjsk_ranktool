@@ -4,4 +4,4 @@ desc: "冲榜！冲冲冲！"
 help: "发送 5 位数字（如 12345）即可将当前群群名修改为配置模板格式的房间号名称。可通过 _conf_schema.json 配置目标群号和群名模板。"
 version: latest # 插件版本号。格式：v1.1.1 或者 v1.1
 author: FnHana # 作者
-repo: https://github.com/FnHana/astrbot_plugin_pjsk_ranktool/blob/main/metadata.yaml # 插件的仓库地址
+repo: https://github.com/FnHana/astrbot_plugin_pjsk_ranktool # 插件的仓库地址
