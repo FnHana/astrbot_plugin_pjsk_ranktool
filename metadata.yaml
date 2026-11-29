@@ -1,0 +1,7 @@
+name: astrbot_plugin_pjsk_ranktool # 插件唯一识别名，以 astrbot_plugin_ 前缀开头
+display_name: 冲榜工具 # 用于展示的名字，可以是方便人类阅读的名字（需要版本 >= v4.5.0，低版本不会报错，请放心填写）
+desc: "冲榜！冲冲冲！"
+help: "发送 5 位数字（如 12345）即可将当前群群名修改为配置模板格式的房间号名称。可通过 _conf_schema.json 配置目标群号和群名模板。"
+version: latest # 插件版本号。格式：v1.1.1 或者 v1.1
+author: FnHana # 作者
+repo: null # 插件的仓库地址

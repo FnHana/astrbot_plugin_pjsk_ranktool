@@ -1,0 +1,70 @@
+{
+  "room":{
+    "description":"车队",
+    "hint":"设置车队群",
+    "type":"template_list",
+    "templates": {
+      "default": {
+        "name": "车队条目",
+        "items": {
+          "target_group_id": {
+            "description": "目标群号",
+            "hint": "设置该插件的房间号功能生效的目标群号，设置为 0 表示对所有群生效",
+            "type": "int",
+            "default": 12345
+          },
+          "room_name_template": {
+            "description": "群名",
+            "hint": "",
+            "type": "object",
+            "items":{
+              "group_name1":{
+                "description": "车牌前内容",
+                "hint": "",
+                "type": "string",
+                "default":""
+              },
+              "group_name2":{
+                "description": "车牌后内容",
+                "hint": "",
+                "type": "string",
+                "default":""
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "perms": {
+    "description": "指令权限管理",
+    "hint": "设置各个命令的使用权限",
+    "type": "object",
+    "items": {
+      "set_room": {
+        "description": "车队",
+        "type": "string",
+        "options": [
+          "超管",
+          "群主",
+          "管理员",
+          "高等级成员",
+          "成员"
+        ],
+        "default": "管理员"
+      },
+      "del_room": {
+        "description": "移除车队",
+        "type": "string",
+        "options": [
+          "超管",
+          "群主",
+          "管理员",
+          "高等级成员",
+          "成员"
+        ],
+        "default": "管理员"
+      }
+    }
+  }
+}
