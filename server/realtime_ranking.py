@@ -1,7 +1,7 @@
 """
 Moesekai 实时排行榜数据获取示例
 ================================
-数据来源: https://rks.exmeaning.com/api/public/{region}/latest
+数据来源: https://rks-n.pjsk.moe/api/public/v2/{region}/latest
 支持区服: cn (国服), jp (日服), tw (繁中), kr (韩服), en (国际服)
 """
 
@@ -15,7 +15,7 @@ from collections import deque
 
 def fetch_latest_ranking(region: str = "cn") -> dict:
     """获取指定区服的最新实时排名数据"""
-    url = f"https://rks.exmeaning.com/api/public/{region}/latest/"
+    url = f"https://rks-n.pjsk.moe/api/public/v2/{region}/latest"
     req = urllib.request.Request(url)
     req.add_header("User-Agent", "Mozilla/5.0")
     try:

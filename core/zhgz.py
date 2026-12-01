@@ -5,8 +5,9 @@
 「周回跟踪」连接正在运行的看榜实例，先返回当前玩家信息与已有统计，再持续盯周回。
 
 数据来源: Moesekai (pjsk.moe) 实时排名 v2 API
-  - 国服 / 韩服      : https://rks-n-cn.exmeaning.com/api/public/v2/{region}/latest
-  - 日服 / 繁中 / 国际: https://rks-n.pjsk.moe/api/public/v2/{region}/latest
+  - 主域名（全部区服）: https://rks-n.pjsk.moe/api/public/v2/{region}/latest
+  - 备用域名（镜像）  : https://rks-n.exmeaning.com/api/public/v2/{region}/latest
+  - 注: 旧国服/韩服专用域名 rks-n-cn.exmeaning.com 已失效（522），仅作最后兜底
 返回结构:
   {event_id, region, start_at, end_at, updated_at, user_ranking_status,
    is_event_aggregate, rankings: [{rank, score, name, userId, userCard,
@@ -29,14 +30,38 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # 配置
 # ============================================================
+# 全部区服共用同一套域名，按顺序尝试；旧国服/韩服专用域名已失效，放最后兜底
+API_HOST_CANDIDATES: dict[str, list[str]] = {
+    "cn": [
+        "https://rks-n.pjsk.moe/api/public/v2",
+        "https://rks-n.exmeaning.com/api/public/v2",
+        "https://rks-n-cn.exmeaning.com/api/public/v2",
+    ],
+    "kr": [
+        "https://rks-n.pjsk.moe/api/public/v2",
+        "https://rks-n.exmeaning.com/api/public/v2",
+        "https://rks-n-cn.exmeaning.com/api/public/v2",
+    ],
+    "jp": [
+        "https://rks-n.pjsk.moe/api/public/v2",
+        "https://rks-n.exmeaning.com/api/public/v2",
+    ],
+    "tw": [
+        "https://rks-n.pjsk.moe/api/public/v2",
+        "https://rks-n.exmeaning.com/api/public/v2",
+    ],
+    "en": [
+        "https://rks-n.pjsk.moe/api/public/v2",
+        "https://rks-n.exmeaning.com/api/public/v2",
+    ],
+}
 API_HOST_BY_REGION: dict[str, str] = {
-    "cn": "https://rks-n-cn.exmeaning.com/api/public/v2",
-    "kr": "https://rks-n-cn.exmeaning.com/api/public/v2",
-    "jp": "https://rks-n.pjsk.moe/api/public/v2",
-    "tw": "https://rks-n.pjsk.moe/api/public/v2",
-    "en": "https://rks-n.pjsk.moe/api/public/v2",
+    region: hosts[0] for region, hosts in API_HOST_CANDIDATES.items()
 }
 API_BASE = "https://rks-n.pjsk.moe/api/public/v2/{region}/latest"
+
+# 记录每个区服最近一次可用的域名，避免每次都从头重试
+_WORKING_HOST: dict[str, str] = {}
 API_PATH = "latest"
 DEFAULT_REGION = "cn"
 POLL_INTERVAL = 1.0          # 看榜轮询间隔（秒）
@@ -48,6 +73,18 @@ HISTORY_SAMPLE_INTERVAL = 5  # 历史快照最小记录间隔（秒）
 # ============================================================
 # API 获取
 # ============================================================
+def _candidate_base_urls(region: str) -> list[str]:
+    """按优先级返回该区服可用的 API 域名（最近可用的排最前）"""
+    hosts = list(API_HOST_CANDIDATES.get(region, []))
+    if not hosts:
+        hosts = [API_BASE.split("/{region}")[0].rsplit("/", 1)[0]]
+    working = _WORKING_HOST.get(region)
+    if working in hosts:
+        hosts.remove(working)
+        hosts.insert(0, working)
+    return hosts
+
+
 def resolve_api_url(region: str, api_base: str | None = None) -> str:
     """解析区服对应的排名 API 完整地址"""
     if api_base:
@@ -55,22 +92,42 @@ def resolve_api_url(region: str, api_base: str | None = None) -> str:
             return api_base.format(region=region)
         return f"{api_base.rstrip('/')}/{region}/{API_PATH}"
 
-    host = API_HOST_BY_REGION.get(region)
-    if not host:
+    hosts = _candidate_base_urls(region)
+    if not hosts:
         return API_BASE.format(region=region)
-    return f"{host}/{region}/{API_PATH}"
+    return f"{hosts[0]}/{region}/{API_PATH}"
 
 
-def fetch_latest_ranking_sync(
-    region: str = DEFAULT_REGION, api_base: str | None = None
-) -> dict:
-    """同步获取指定区服的最新实时排名数据"""
-    url = resolve_api_url(region, api_base)
+def _request_json(url: str) -> dict:
     req = urllib.request.Request(url)
     req.add_header("User-Agent", "Mozilla/5.0")
     req.add_header("Accept", "application/json")
     with urllib.request.urlopen(req, timeout=10) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_latest_ranking_sync(
+    region: str = DEFAULT_REGION, api_base: str | None = None
+) -> dict:
+    """同步获取指定区服的最新实时排名数据（域名失效时自动切换备用域名）"""
+    if api_base:
+        return _request_json(resolve_api_url(region, api_base))
+
+    last_err: Exception | None = None
+    for host in _candidate_base_urls(region):
+        url = f"{host}/{region}/{API_PATH}"
+        try:
+            data = _request_json(url)
+        except Exception as e:  # noqa: BLE001 - 逐个域名兜底，最后统一抛出
+            last_err = e
+            logger.debug("排名接口失败，尝试下一个域名: %s (%s)", url, e)
+            continue
+        _WORKING_HOST[region] = host
+        return data
+
+    if last_err is None:
+        last_err = RuntimeError(f"没有可用的排名接口域名: region={region}")
+    raise last_err
 
 
 async def fetch_latest_ranking(
